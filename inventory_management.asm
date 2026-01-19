@@ -19,6 +19,17 @@ get_box_weight:
     ; - The number of items for the second product in the box, as a 16-bit non-negative integer
     ; - The weight of each item of the second product, in grams, as a 16-bit non-negative integer
     ; The function must return the total weight of a box, in grams, as a 32-bit non-negative integer
+
+    ; --- CALCULATE PRODUCT 1 ---
+    movzx eax, di
+    movzx esi, si
+    imul eax, esi
+    ; --- CALCULATE PRODUCT 2 ---
+    movzx edx, dx
+    movzx ecx, cx
+    imul edx, ecx
+    ; --- SUM AND RETURN ---
+    add eax, edx
     ret
 
 global max_number_of_boxes
@@ -27,6 +38,8 @@ max_number_of_boxes:
     ; This function takes the following parameter:
     ; - The height of the box, in centimeters, as a 8-bit non-negative integer
     ; The function must return how many boxes can be stacked vertically, as a 8-bit non-negative integer
+    mov ax, TRUCK_HEIGHT
+    div dil
     ret
 
 global items_to_be_moved
@@ -36,6 +49,8 @@ items_to_be_moved:
     ; - The number of items still unaccounted for a product, as a 32-bit non-negative integer
     ; - The number of items for the product in a box, as a 32-bit non-negative integer
     ; The function must return how many items remain to be moved, after counting those in the box, as a 32-bit integer
+    mov eax, edi
+    sub eax, esi
     ret
 
 global calculate_payment
@@ -50,6 +65,42 @@ calculate_payment:
     ; - The number of other workers to split the payment/debt with you, as a 8-bit positive integer
     ; The function must return how much you should be paid, or pay, at the end, as a 64-bit integer (possibly negative)
     ; Remember that you get your share and also the remainder of the division
+    mov rax, rdi
+    movsxd r10, esi
+    imul r10, PAY_PER_BOX
+    add rax, r10
+
+    movsxd r11, edx
+    imul r11, PAY_PER_TRUCK_TRIP
+    add rax, r11
+
+    movsxd r10, ecx
+    imul r10, r8
+    sub rax, r10
+
+    ; --- SCHRITT 3: Division vorbereiten ---
+
+    ; Divisor berechnen: Workers (Arg 6: R9) + DU SELBST (1)
+    movzx r9, r9b           ; 8-bit Byte in 64-bit Register laden (Zero Extension)
+    inc r9                  ; r9 = r9 + 1 (Wir teilen durch Alle)
+
+    ; WICHTIG: RDX für Division vorbereiten (Sign Extension)
+    ; Wir müssen RDX:RAX füllen. 
+    ; cqo kopiert das Vorzeichen von RAX in alle Bits von RDX.
+    cqo 
+
+    ; --- SCHRITT 4: Division durchführen ---
+    
+    ; idiv teilt RDX:RAX durch r9
+    idiv r9                 
+    
+    ; Ergebnis nach idiv:
+    ; RAX = Quotient (Dein Anteil)
+    ; RDX = Remainder (Der Rest)
+
+    ; Aufgabe: "get your share AND also the remainder"
+    add rax, rdx            ; Addiere den Rest zu deinem Anteil
+
     ret
 
 %ifidn __OUTPUT_FORMAT__,elf64
